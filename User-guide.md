@@ -1,49 +1,62 @@
 # User Guide
 
-## Demo Path
-
-For a clean first look, follow [demo walkthrough](https://github.com/xiao-villamor/PrintStash/blob/release/0.4/docs/demo-walkthrough.md).
-For a route-by-route view of the current UI, see
-[UI feature map](https://github.com/xiao-villamor/PrintStash/blob/release/0.4/docs/ui-feature-map.md).
-
-Short path:
+## A short first run
 
 1. Start Docker Compose and complete first-run setup.
-2. Upload one STL/3MF and one G-code file.
-3. Open the model detail page to show metadata, thumbnails, revisions, and the mesh viewer.
-4. Add a Moonraker printer or open provider diagnostics to show capability checks.
-5. Export metadata from Settings as JSON or CSV.
+2. Upload a mesh and a G-code file into a Collection.
+3. Open the Model to inspect Artifacts, Metadata, Revisions, viewers, print
+   history, and Source information.
+4. Add a Moonraker printer or open provider diagnostics to inspect its declared
+   capabilities.
+5. Run a Quick Vault audit and create a verified backup.
 
-## Current UI Workflows
+## Main workflows
 
-| Area | Current workflows |
-| --- | --- |
-| Vault | Browse models in grid/list view; search by name/metadata; filter by collection, tag, printer, or printer presence; sort; create collections; drag models between collections; upload mesh/G-code files with collection and tag assignment. |
-| Uploads | Upload STL/3MF/OBJ, G-code, or mesh+G-code together; override model name; create tags inline; track background ingestion through task notifications. |
-| Model detail | Inspect source files, recommended G-code, print settings, mesh metadata, thumbnails, and printer presence from one screen. |
-| Viewers | Switch between 3D model and G-code toolpath view; use solid, X-ray, and wireframe display modes; fit, zoom, reset, screenshot, and build-plate grid controls. |
-| Revisions | Add G-code revisions; mark known-good/needs-test/failed/archived; add labels and notes; choose the recommended revision; compare two revisions side by side. |
-| Print history | Manually log completed/failed jobs and import matching Moonraker history for known G-code files. |
-| Printers | Manage Moonraker/Klipper and beta Bambu LAN printers; view live status, temperatures, current print, progress, jobs, diagnostics, and provider capability checks. |
-| Printer files | Sync Moonraker remote file inventory, match remote files back to vault models, and start supported remote files from the UI. |
-| Profiles | Manage filament presets with cost/kg and printer presets with nozzle/profile metadata; see live usage counts from indexed files. |
-| Settings | Export JSON/CSV metadata, manage API keys, configure storage/backups, choose card metrics and metadata visibility, restore or purge trash, and view version history. |
+| Area        | Current behavior                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Library     | Browse, search, filter, sort, star, save views, bulk edit, and organize Models into nested Collections and tags.                                              |
+| Ingestion   | Upload STL, 3MF, OBJ, STEP/STP, G-code, safe archives, URLs, configured folders, or OrcaSlicer output.                                                        |
+| Preview     | Inspect mesh and G-code views. Embedded 3MF PNG previews take precedence; component/build transforms are preserved; dense STL fallbacks stay bounded.         |
+| Revisions   | Label, compare, recommend, and track outcomes for multiple G-code Revisions.                                                                                  |
+| Documents   | Attach Markdown, PDFs, images, and other Collection files. Markdown preview supports GitHub-flavoured pipe tables within the existing sanitisation boundary.  |
+| Printers    | Moonraker is stable. Bambu LAN, PrusaLink, OctoPrint, and supported Elegoo paths remain beta with capability-driven UI states.                                |
+| Fleet       | Queue single or multi-copy work, check material/nozzle compatibility, route by eligible printer, and use priorities, drains, maintenance, and operator gates. |
+| Maintenance | Run read-only Quick/Full audits, use narrow repairs, manage trash, and create/verify/restore backups.                                                         |
 
-Known rough spots live in [known limitations](https://github.com/xiao-villamor/PrintStash/blob/release/0.4/docs/known-limitations.md).
+## Pending Imports and browser capture
 
-## OrcaSlicer Hook
+The browser extension pairs with a five-minute one-time code from **Settings →
+Imports**. Pairings are named and revocable; PrintStash stores only a hash of the
+browser credential. New installations should not create an API key for the
+extension.
 
-The hook is one Python file, stdlib only, and exits `0` even if the vault is
-offline so it never breaks a slice/export.
+- Printables: the signed-in extension can offer file selection and transfer;
+  server resolution remains limited to supported public endpoints.
+- MakerWorld: the signed-in browser selects and transfers a package.
+- Thingiverse: extension or manual file selection; the server does not acquire
+  its ZIP automatically.
+- MyMiniFactory: per-user OAuth for supported metadata and files.
+- Cults: per-user metadata connection only; no automatic file acquisition.
 
-```bash
-# OrcaSlicer -> Print Settings -> Advanced -> Post-processing Scripts
-/usr/bin/python3 /path/to/PrintStash/scripts/printstash_orca_push.py \
-  --url http://your-printstash-host:8000 \
-  --username YOUR_USERNAME \
-  --password YOUR_PASSWORD \
-  --category "Functional/Brackets"
-```
+Marketplace cookies, session headers, raw HTML, and signed download URLs are not
+sent to or retained by PrintStash. Every capture enters Pending Imports for
+review. Complete, partial, and failed outcomes remain explicit, and only failed
+or partial work is retried.
 
-After that, exported G-code is pushed into PrintStash automatically.
+Imported Models can expose a **Source** tab with bounded snapshots, provider and
+item identity, confirmed/inferred fields, and explicit user overrides. Portable
+library archives can include an optional provenance sidecar without breaking
+older archives.
 
+## Storage safety
+
+Settings reports both provider support maturity and the runtime-measured
+Verified/Guarded/Unguarded tier. A weaker tier changes destructive behavior:
+Guarded permanent deletion needs explicit confirmation and scheduled physical
+purge is skipped. PrintStash preserves bytes when it cannot prove ownership or
+replacement identity.
+
+Follow [storage-provider setup](https://github.com/xiao-villamor/PrintStash/blob/0.13.0/docs/storage-providers.md),
+[capture and provenance](https://github.com/xiao-villamor/PrintStash/blob/0.13.0/docs/vault-maintenance-and-capture.md),
+and [provider support](https://github.com/xiao-villamor/PrintStash/blob/0.13.0/docs/provider-support.md)
+for the precise boundaries.

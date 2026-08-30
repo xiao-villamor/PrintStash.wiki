@@ -1,43 +1,59 @@
 # API
 
-The frontend uses the same REST API that scripts and third-party tools can use.
-Swagger docs are available at `/docs`.
+The API is rooted at `/api/v1`. Most endpoints require a bearer token or an
+authenticated session. Use the generated OpenAPI document as the complete
+contract; this page only highlights common and new 0.13 seams.
 
-## Common Endpoints
+The default Compose topology keeps port 8000 internal and proxies application
+traffic through <http://localhost:3000/api/v1>. Expose API docs only through a
+deliberate localhost-only override.
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/v1/ingest/orca` | Upload a file from OrcaSlicer or curl |
-| `GET` | `/api/v1/models` | List and search models |
-| `GET` | `/api/v1/models/stats` | Read library counts and configured storage usage |
-| `GET` | `/api/v1/models/{id}` | Read one model with files and metadata |
-| `PATCH` | `/api/v1/models/{id}` | Update name, description, collection, tags |
-| `GET` | `/api/v1/models/export?format=json` | Export library metadata without raw file blobs |
-| `GET` | `/api/v1/models/trash` | List soft-deleted models |
-| `POST` | `/api/v1/models/{id}/print-jobs` | Manually log a print job for a model |
-| `POST` | `/api/v1/models/{id}/print-jobs/import-printer/{printer_id}` | Import matching Moonraker print history |
-| `PATCH` | `/api/v1/models/{id}/files/{file_id}/revision` | Update G-code revision status, notes, recommended marker |
-| `GET` | `/api/v1/files/{id}/download` | Download a stored file |
-| `GET` | `/api/v1/files/{id}/download-url` | Get a direct pre-signed S3 URL or local fallback |
-| `GET` | `/api/v1/files/{id}/stl` | Serve STL directly or convert 3MF/OBJ to cached STL for preview |
-| `POST` | `/api/v1/files/thumbnails/rebuild` | Queue thumbnail regeneration for existing mesh files |
-| `GET` | `/api/v1/printers` | List registered printers |
-| `POST` | `/api/v1/printers/{id}/send` | Send vault G-code to a printer |
-| `GET` | `/api/v1/printers/{id}/status` | Read printer status |
-| `GET` | `/api/v1/printers/{id}/diagnostics` | Check provider capabilities and connectivity |
-| `WS` | `/api/v1/printers/{id}/ws` | Live printer status stream |
-| `GET` | `/api/v1/auth/api-keys` | List current user's active API keys |
-| `POST` | `/api/v1/backups` | Create a full backup archive |
+## Common endpoints
 
-Auth-required endpoints need a bearer token or API key login flow.
+| Method | Path                                | Purpose                                                                |
+| ------ | ----------------------------------- | ---------------------------------------------------------------------- |
+| `GET`  | `/api/v1/health`                    | Minimal liveness response                                              |
+| `GET`  | `/api/v1/health/details`            | Authenticated database, storage, backup, job, and provider diagnostics |
+| `GET`  | `/api/v1/models`                    | Browse accessible Models                                               |
+| `POST` | `/api/v1/ingest/orca`               | Upload OrcaSlicer output                                               |
+| `GET`  | `/api/v1/files/{id}/download`       | Download an Artifact                                                   |
+| `GET`  | `/api/v1/printers/{id}/diagnostics` | Inspect provider capabilities and connectivity                         |
+| `POST` | `/api/v1/backups`                   | Create a full backup                                                   |
 
-## Upload Example
+## Storage in 0.13
+
+| Method | Path                        | Purpose                                                                            |
+| ------ | --------------------------- | ---------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/storage/providers` | Public provider catalogue without credentials                                      |
+| `GET`  | `/api/v1/config`            | Superuser configuration with secrets masked and measured storage tier/capabilities |
+| `PUT`  | `/api/v1/config`            | Update runtime configuration; storage-provider changes require restart             |
+
+Secret fields are write-only. Provider support maturity and the runtime
+Verified/Guarded/Unguarded tier are separate fields.
+
+## Browser capture and provider connections
+
+| Method | Path                                                   | Purpose                                              |
+| ------ | ------------------------------------------------------ | ---------------------------------------------------- |
+| `POST` | `/api/v1/browser-pairings`                             | Create a short-lived pairing code                    |
+| `POST` | `/api/v1/browser-pairings/claim`                       | Exchange a code for a browser credential             |
+| `GET`  | `/api/v1/provider-connections`                         | List the current user's capture-provider connections |
+| `POST` | `/api/v1/provider-connections/myminifactory/authorize` | Start per-user OAuth                                 |
+| `POST` | `/api/v1/provider-connections/cults/connect`           | Validate and save a per-user metadata connection     |
+| `POST` | `/api/v1/inbox/capture-upload-slots`                   | Reserve managed browser-transfer staging             |
+| `PUT`  | `/api/v1/inbox/capture-upload-slots/{slot_id}`         | Stream one selected file                             |
+| `POST` | `/api/v1/inbox/{id}/capture-upload-finalize`           | Finalize a browser capture                           |
+| `POST` | `/api/v1/inbox/{id}/import`                            | Ingest a reviewed Pending Import                     |
+
+Browser credentials authorize the narrow import boundary, not general account
+API access. Stable error codes avoid returning upstream URLs, payloads, or
+credentials.
+
+## Upload example
 
 ```bash
-curl -F "file=@my_print.gcode" \
-  -F "model_name=Desk Bracket" \
-  -F "category=Functional/Brackets" \
-  -H "Authorization: Bearer YOUR_LOGIN_TOKEN" \
-  http://localhost:8000/api/v1/ingest/orca
+curl -F 'file=@my_print.gcode' \
+  -F 'model_name=Desk Bracket' \
+  -H 'Authorization: Bearer YOUR_TOKEN' \
+  http://localhost:3000/api/v1/ingest/orca
 ```
-

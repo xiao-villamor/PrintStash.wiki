@@ -1,75 +1,82 @@
 # Architecture
 
-PrintStash is a FastAPI backend, a Vite/React frontend, and a storage layer
-that starts simple on SQLite/local disk.
+PrintStash is a FastAPI backend, a React/Vite frontend, a browser extension, and
+explicit storage/printer/provider seams. SQLite and local files remain the
+default; Postgres and remote storage are optional.
 
 ```text
-Browser / scripts / OrcaSlicer
-          |
-          v
-Vite/React UI + FastAPI API
-          |
-          +-- ingestion, metadata extraction, thumbnails
-          +-- taxonomy, search, auth, audit, backup
-          +-- printer providers: Moonraker stable, Bambu LAN beta
-          |
-          v
-SQLite + local files by default
-Postgres + S3/R2 optional
+Browser UI / extension / scripts / OrcaSlicer
+                    |
+                    v
+              FastAPI API
+                    |
+        +-----------+------------+
+        |                        |
+ domain/services          provider adapters
+        |                printers / capture / storage
+        |                        |
+        +-----------+------------+
+                    |
+       SQLite + local files (default)
+       Postgres + remote storage (optional)
 ```
 
-## Repository Layout
+The supported topology is one API process per vault. Startup claims a vault lock
+and fails fast if another API process is already active. Process-local
+scheduling, rate limits, sessions, and background registries are not a
+horizontal-scaling contract.
+
+## Repository layout
 
 ```text
 backend/
   app/
-    api/v1/        FastAPI routers
-    core/          config, security, HTTP, logging
-    db/            SQLModel models and session factory
-    schemas/       Pydantic request/response schemas
-    services/      business logic, no HTTP dependencies
-  alembic/         DB migrations
-  tests/           pytest suite
-
+    api/v1/       routers
+    core/         configuration, auth, HTTP, logging
+    db/           models, migrations, scopes, sessions
+    services/     domain workflows and provider composition
+    schemas/      public request/response contracts
+  packages/
+    printstash-core/  reusable archive, G-code, mesh, import, and network logic
 frontend/
-  src/
-    components/    feature components and UI primitives
-    lib/api/       domain API clients
-    pages/         React Router pages
-    router.tsx     route definitions
-    types/         TypeScript domain types
+  src/            application UI
+  packages/       shared frontend domain and UI packages
+browser-extension/
+docs/
 ```
 
-## Request Flow
+## Storage boundary in 0.13
 
-```text
-HTTP request
-  -> middleware
-  -> api/v1/<router>.py
-  -> services/<service>.py
-  -> db/session.py
-  -> db/models.py
-```
+Storage providers implement one backend contract. Runtime probes measure
+conditional creation, replacement identity, and deletion identity, producing a
+Verified, Guarded, or Unguarded tier. Durable publication intents and
+provider-bound ownership make interrupted writes and restores fail closed.
 
-Rules:
+Local and generic/native S3 are stable. The R2, B2, Wasabi, self-hosted S3,
+Nextcloud/WebDAV, and SFTP presets are beta. The measured tier is independent of
+that support label.
 
-- Routers never import other routers.
-- Services never import from `api/` or `fastapi`.
-- Services import from `db/session`, `db/models`, `schemas/`, and `core/config`.
-- Runtime config reads use `get_config()`.
-- Frontend API calls use `src/lib/api/<domain>.ts`, not raw `fetch`.
+PrintStash owns data-plane objects, not provider control planes: it never creates
+S3 buckets or changes lifecycle policies. Remote publication uses provider-safe
+create-only behavior where available; WebDAV uses atomic `MOVE` with
+`Overwrite: F`, and SFTP requires exclusive create plus pinned host keys.
 
-## Architecture Decisions
+## Capture boundary in 0.13
 
-- [ADR-0001: SessionFactory via ContextVar](https://github.com/xiao-villamor/PrintStash/blob/release/0.4/docs/adr/0001-session-factory-contextvar.md)
-- [ADR-0002: Frozen settings plus runtime overlay](https://github.com/xiao-villamor/PrintStash/blob/release/0.4/docs/adr/0002-frozen-settings-runtime-overlay.md)
+Pending Imports own capture state and managed staging until normal ingestion
+atomically takes ownership. Browser pairings are named, scoped, revocable
+credentials. Provider connections are per user and encrypted at rest. The
+extension transfers only user-selected bytes and bounded source records; source
+cookies and raw pages stay in the browser.
 
-## Provider Layer
-
-Printer integrations go through provider abstractions:
+## Printer providers
 
 - Moonraker/Klipper: stable
-- Bambu LAN: beta, status/control only today
+- Bambu LAN: beta, including Vault sends and evidence-labelled external-job
+  history with best-effort cached artifact recovery
+- PrusaLink, OctoPrint, and native Elegoo Centauri paths: beta
+- Elegoo Neptune 4 family: Moonraker transport through a dedicated preset
 
-Capability details live in [provider support](https://github.com/xiao-villamor/PrintStash/blob/release/0.4/docs/provider-support.md).
-
+Capability details and hardware-validation gaps live in the canonical
+[provider support](https://github.com/xiao-villamor/PrintStash/blob/0.13.0/docs/provider-support.md)
+document.
