@@ -30,6 +30,10 @@ Imports**. Pairings are named and revocable; PrintStash stores only a hash of th
 browser credential. New installations should not create an API key for the
 extension.
 
+Before installing or upgrading it, check the
+[browser extension compatibility matrix](Browser-extension-compatibility) for
+the supported extension/server and browser combinations.
+
 - Printables: the signed-in extension can offer file selection and transfer;
   server resolution remains limited to supported public endpoints.
 - MakerWorld: the signed-in browser selects and transfers a package.

@@ -3,6 +3,7 @@
 - [Home](Home)
 - [Installation](Installation)
 - [User guide](User-guide)
+- [Browser extension compatibility](Browser-extension-compatibility)
 - [Configuration](Configuration)
 - [API](API)
 - [Development](Development)
